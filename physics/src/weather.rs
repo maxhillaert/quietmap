@@ -8,7 +8,7 @@
 use crate::atmosphere::ALPHA_DB_PER_KM;
 use crate::bands::{BANDS, PERIODS};
 use std::fs::File;
-use std::os::unix::fs::FileExt;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 /// Direction sectors of 22.5 degrees.
@@ -139,7 +139,7 @@ impl WeatherTable {
 /// the whole table cost it 6-10 ms warm, 13-23 ms cold on 2026-10-09).
 pub fn read_place(path: &Path, lat: f64, lon: f64) -> Result<PlaceWeather, String> {
     let failed = |what: String| format!("{}: {what}", path.display());
-    let file = File::open(path).map_err(|error| failed(error.to_string()))?;
+    let mut file = File::open(path).map_err(|error| failed(error.to_string()))?;
     let length = file
         .metadata()
         .map_err(|error| failed(error.to_string()))?
@@ -149,7 +149,7 @@ pub fn read_place(path: &Path, lat: f64, lon: f64) -> Result<PlaceWeather, Strin
         return Err(malformed());
     }
     let mut magic = [0u8; MAGIC.len()];
-    file.read_exact_at(&mut magic, 0)
+    file.read_exact(&mut magic)
         .map_err(|error| failed(error.to_string()))?;
     if &magic != MAGIC {
         return Err(malformed());
@@ -157,7 +157,8 @@ pub fn read_place(path: &Path, lat: f64, lon: f64) -> Result<PlaceWeather, Strin
     let corners = corners(lat, lon);
     let mut nodes = [[0u8; NODE_BYTES]; 4];
     for (node, (index, _)) in nodes.iter_mut().zip(corners) {
-        file.read_exact_at(node, (MAGIC.len() + index * NODE_BYTES) as u64)
+        file.seek(SeekFrom::Start((MAGIC.len() + index * NODE_BYTES) as u64))
+            .and_then(|_| file.read_exact(node))
             .map_err(|error| failed(error.to_string()))?;
         if !percentages_valid(node) {
             return Err(failed("weather table: a percentage above 100".into()));
