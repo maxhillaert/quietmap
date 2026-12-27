@@ -16,7 +16,7 @@ pub const DIFFRACTION_CAP_DB: f64 = 25.0;
 pub const MULTIPLE_DIFFRACTION_MINIMUM_SPAN_M: f64 = 0.3;
 
 /// (2.5.21) with C_h = 1: `10·lg(3 + 40·C″·δ/λ)` while its argument reaches −2, else 0.
-fn diffraction_db(path_difference_m: f64, c_second: &[f64; BANDS]) -> [f64; BANDS] {
+pub(super) fn diffraction_db(path_difference_m: f64, c_second: &[f64; BANDS]) -> [f64; BANDS] {
     std::array::from_fn(|band| {
         let lambda = SPEED_OF_SOUND_M_PER_S / BAND_FREQUENCY_HZ[band];
         let x = 40.0 * c_second[band] * path_difference_m / lambda;
@@ -107,14 +107,7 @@ pub(super) fn boundary_for_candidates(
     } else {
         0.0
     };
-    let c_second: [f64; BANDS] = std::array::from_fn(|band| {
-        if points.len() > 1 && span > MULTIPLE_DIFFRACTION_MINIMUM_SPAN_M {
-            let x = 5.0 * SPEED_OF_SOUND_M_PER_S / BAND_FREQUENCY_HZ[band] / span;
-            (1.0 + x * x) / (1.0 / 3.0 + x * x)
-        } else {
-            1.0
-        }
-    });
+    let c_second = edge_coefficients(span);
     let source_side =
         EquivalentGeometry::over(fit_mean_plane(profile, 0.0, first.0), source, first);
     let receiver_side =
@@ -197,7 +190,7 @@ pub(super) fn boundary_for_candidates(
 }
 
 /// Table 2.5.b for a path that starts at the source: homogeneous G′/G′, favourable G/G′.
-fn source_side_factors(
+pub(super) fn source_side_factors(
     state: MeteorologicalState,
     path_ground: f64,
     near_source: f64,
@@ -210,4 +203,16 @@ fn source_side_factors(
         },
         floor: near_source,
     }
+}
+
+/// Multiple-edge correction of (2.5.23), with zero span for one edge.
+pub(super) fn edge_coefficients(span: f64) -> [f64; BANDS] {
+    std::array::from_fn(|band| {
+        if span > MULTIPLE_DIFFRACTION_MINIMUM_SPAN_M {
+            let x = 5.0 * SPEED_OF_SOUND_M_PER_S / BAND_FREQUENCY_HZ[band] / span;
+            (1.0 + x * x) / (1.0 / 3.0 + x * x)
+        } else {
+            1.0
+        }
+    })
 }

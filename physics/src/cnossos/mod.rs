@@ -8,7 +8,9 @@
 pub mod diffraction;
 pub mod ground;
 pub mod mean_plane;
+pub mod multipath;
 pub mod rubber_band;
+pub mod scene;
 
 pub use ground::MeteorologicalState;
 pub use rubber_band::{DiffractionPath, PlanePoint};
@@ -197,3 +199,6 @@ fn a_ground_step_at_the_receiver_does_not_change_the_approach() {
     assert_eq!(profile.ground_altitude_at(10.0), 2.0);
     assert_eq!(profile.ground_altitude_before(11.0), 2.0);
 }
+
+#[cfg(test)]
+mod multipath_tests;
