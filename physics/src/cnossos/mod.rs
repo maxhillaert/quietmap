@@ -64,7 +64,7 @@ fn interpolate_with_steps(xs: &[f64], ys: &[f64], x: f64, before: bool) -> f64 {
     if x <= xs[0] {
         return ys[0];
     }
-    if x >= xs[xs.len() - 1] {
+    if x > xs[xs.len() - 1] || (!before && x == xs[xs.len() - 1]) {
         return ys[ys.len() - 1];
     }
     let upper = if before {
@@ -183,3 +183,17 @@ mod boundary_gain_tests;
 
 #[cfg(test)]
 mod ground_split_regression_tests;
+
+#[test]
+fn a_ground_step_at_the_receiver_does_not_change_the_approach() {
+    // TC15 has a ground transition at exactly the receiver distance.
+    let profile = VerticalProfile {
+        distance_m: &[0.0, 10.0, 10.0],
+        altitude_m: &[0.0, 0.0, 2.0],
+        ground_factor: &[0.5, 0.5, 0.0],
+    };
+    assert_eq!(profile.mean_ground_factor(0.0, 10.0), 0.5);
+    assert_eq!(profile.ground_altitude_before(10.0), 0.0);
+    assert_eq!(profile.ground_altitude_at(10.0), 2.0);
+    assert_eq!(profile.ground_altitude_before(11.0), 2.0);
+}
